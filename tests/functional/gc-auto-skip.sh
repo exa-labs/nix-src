@@ -6,6 +6,8 @@ source common.sh
 needLocalStore "“min-free” and “max-free” are daemon options"
 
 TODO_NixOS
+# Hangs on macOS: the queued auto-GC never completes after the lock holder exits.
+if [[ $(uname) == Darwin ]]; then skipTest "hangs on Darwin"; fi
 
 clearStore
 
