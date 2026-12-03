@@ -116,8 +116,17 @@ struct CmdEval : MixJSON, InstallableValueCommand, MixReadOnlyOption
             }
         }
 
-        auto [v, pos] = installable->toValue(*state);
-        state->forceValue(*v, pos);
+        /* Force a flake attribute through its eval-cache cursor: only
+           AttrCursor::forceValue() records the result, which the fast path
+           above serves on the next run. */
+        Value * v;
+        PosIdx pos = noPos;
+        if (auto flakeInstallable = dynamic_cast<InstallableFlake *>(&*installable))
+            v = &flakeInstallable->getCursor(*state)->forceValue();
+        else {
+            std::tie(v, pos) = installable->toValue(*state);
+            state->forceValue(*v, pos);
+        }
         NixStringContext context;
 
         if (apply) {

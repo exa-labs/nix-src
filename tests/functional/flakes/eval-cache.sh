@@ -39,6 +39,27 @@ nix build --no-link "$basicCacheDir" 2>&1 | grepQuietInverse 'trace: basic-test-
 # Third build should also use cache, no trace output
 nix build --no-link "$basicCacheDir" 2>&1 | grepQuietInverse 'trace: basic-test-evaluating'
 
+# `nix eval` caches a string attribute on the first run and serves it from
+# the eval cache, without evaluating, on the second.
+stringCacheDir="$TEST_ROOT/string-cache-flake"
+createGitRepo "$stringCacheDir" ""
+
+cat >"$stringCacheDir/flake.nix" <<EOF
+{
+  outputs = { self }: {
+    str = builtins.trace "string-test-evaluating" "cached-value";
+  };
+}
+EOF
+
+git -C "$stringCacheDir" add flake.nix
+git -C "$stringCacheDir" commit -m "Init"
+
+[[ $(nix eval --raw "$stringCacheDir#str" 2>"$TEST_ROOT/string-cache-1.log") == cached-value ]]
+grepQuiet 'trace: string-test-evaluating' "$TEST_ROOT/string-cache-1.log"
+[[ $(nix eval --raw "$stringCacheDir#str" 2>"$TEST_ROOT/string-cache-2.log") == cached-value ]]
+grepQuietInverse 'trace: string-test-evaluating' "$TEST_ROOT/string-cache-2.log"
+
 # Test edge cases with separate flake
 flake1Dir="$TEST_ROOT/eval-cache-flake"
 
